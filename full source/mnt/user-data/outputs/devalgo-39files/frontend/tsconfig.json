@@ -1,0 +1,146 @@
+// frontend/public/manifest.json
+{
+  "name": "DevAlgo — AI Placement Ecosystem",
+  "short_name": "DevAlgo",
+  "description": "India's most advanced AI-powered placement preparation platform",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020817",
+  "theme_color": "#4f46e5",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "/icons/icon-72x72.png", "sizes": "72x72", "type": "image/png" },
+    { "src": "/icons/icon-96x96.png", "sizes": "96x96", "type": "image/png" },
+    { "src": "/icons/icon-128x128.png", "sizes": "128x128", "type": "image/png" },
+    { "src": "/icons/icon-144x144.png", "sizes": "144x144", "type": "image/png" },
+    { "src": "/icons/icon-152x152.png", "sizes": "152x152", "type": "image/png" },
+    { "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-384x384.png", "sizes": "384x384", "type": "image/png" },
+    { "src": "/icons/icon-512x512.png", "sizes": "512x512", "type": "image/png" }
+  ],
+  "categories": ["education", "productivity"],
+  "shortcuts": [
+    { "name": "Dashboard", "url": "/dashboard", "description": "View your dashboard" },
+    { "name": "Mock Tests", "url": "/mock-tests", "description": "Take a mock test" },
+    { "name": "AI Tutor", "url": "/ai-tutor", "description": "Chat with AI Tutor" }
+  ]
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+// frontend/tsconfig.json
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "preserve",
+    "incremental": true,
+    "plugins": [{ "name": "next" }],
+    "paths": {
+      "@/*": ["./*"]
+    }
+  },
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
+  "exclude": ["node_modules"]
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+// backend/tsconfig.json
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "CommonJS",
+    "lib": ["ES2020"],
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["src/**/*", "prisma/**/*"],
+  "exclude": ["node_modules", "dist"]
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+// HOW TO RUN (README.md quick-start)
+/*
+# DevAlgo — Quick Start
+
+## Prerequisites
+- Node.js 20+
+- PostgreSQL 16+
+- Redis 7+
+- pnpm or npm
+
+## Setup
+
+### 1. Clone & Install
+```bash
+git clone https://github.com/your-org/devalgo
+cd devalgo
+
+# Backend
+cd backend && npm install
+
+# Frontend
+cd ../frontend && npm install
+```
+
+### 2. Environment Variables
+```bash
+# Backend
+cp .env.example backend/.env
+# Fill in: DATABASE_URL, JWT_SECRET, OPENAI_API_KEY, RAZORPAY_*, STRIPE_*, CLOUDINARY_*, SMTP_*
+
+# Frontend
+cp .env.example frontend/.env.local
+# Fill in: NEXT_PUBLIC_API_URL, NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, etc.
+```
+
+### 3. Database Setup
+```bash
+cd backend
+npx prisma migrate dev --name init
+npx prisma db seed
+npx prisma studio  # optional: view database
+```
+
+### 4. Run Development
+```bash
+# Terminal 1 — Backend
+cd backend && npm run dev
+
+# Terminal 2 — Frontend
+cd frontend && npm run dev
+```
+
+### 5. Access
+- Frontend: http://localhost:3000
+- Backend API: http://localhost:5000/api/v1
+- Health: http://localhost:5000/health
+- Prisma Studio: http://localhost:5555
+
+## Production Deployment
+See docs/DEPLOYMENT.md for full Vercel + Railway + Supabase setup.
+*/

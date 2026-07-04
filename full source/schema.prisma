@@ -1,0 +1,948 @@
+// DevAlgo AI Placement Ecosystem - Complete Prisma Schema
+// PostgreSQL + Prisma ORM
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// ENUMS
+// ============================================================
+
+enum Role {
+  STUDENT
+  PREMIUM_STUDENT
+  MENTOR
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum QuestionType {
+  MCQ
+  TRUE_FALSE
+  FILL_IN_BLANK
+  CODING
+  SUBJECTIVE
+}
+
+enum TestStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum TestAttemptStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+  AUTO_SUBMITTED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+enum PaymentGateway {
+  RAZORPAY
+  STRIPE
+}
+
+enum SubscriptionPlan {
+  FREE
+  BASIC
+  PRO
+  ENTERPRISE
+}
+
+enum NotificationType {
+  EMAIL
+  PUSH
+  SMS
+  IN_APP
+}
+
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ContentType {
+  PDF
+  VIDEO
+  PPT
+  NOTES
+  CHEATSHEET
+}
+
+enum SubjectCategory {
+  APTITUDE
+  REASONING
+  ENGLISH
+  PROGRAMMING
+  DSA
+  CORE_CS
+  COMPANY_PREP
+}
+
+// ============================================================
+// USER & AUTH
+// ============================================================
+
+model User {
+  id                String    @id @default(cuid())
+  clerkId           String?   @unique
+  email             String    @unique
+  emailVerified     Boolean   @default(false)
+  username          String?   @unique
+  firstName         String?
+  lastName          String?
+  avatar            String?
+  phone             String?
+  phoneVerified     Boolean   @default(false)
+  role              Role      @default(STUDENT)
+  isActive          Boolean   @default(true)
+  isBanned          Boolean   @default(false)
+  banReason         String?
+  mfaEnabled        Boolean   @default(false)
+  mfaSecret         String?
+
+  // Placement Profile
+  college           String?
+  degree            String?
+  branch            String?
+  graduationYear    Int?
+  cgpa              Float?
+  city              String?
+  linkedinUrl       String?
+  githubUrl         String?
+  resumeUrl         String?
+  targetCompanies   String[]
+  skills            String[]
+
+  // Gamification
+  xpPoints          Int       @default(0)
+  level             Int       @default(1)
+  streak            Int       @default(0)
+  longestStreak     Int       @default(0)
+  lastActiveDate    DateTime?
+  placementScore    Float     @default(0)
+
+  // Subscription
+  plan              SubscriptionPlan @default(FREE)
+  planExpiresAt     DateTime?
+
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relations
+  sessions          Session[]
+  oauthAccounts     OAuthAccount[]
+  otpCodes          OtpCode[]
+  subscription      Subscription?
+  payments          Payment[]
+  testAttempts      TestAttempt[]
+  questionProgress  QuestionProgress[]
+  bookmarks         Bookmark[]
+  notes             UserNote[]
+  certificates      Certificate[]
+  achievements      UserAchievement[]
+  badges            UserBadge[]
+  leaderboardEntries LeaderboardEntry[]
+  notifications     Notification[]
+  studyPlans        StudyPlan[]
+  aiChatHistory     AiChatHistory[]
+  courseEnrollments CourseEnrollment[]
+  resumeAnalyses    ResumeAnalysis[]
+  dailyChallenges   DailyChallengeAttempt[]
+  referrals         Referral[]       @relation("ReferralSender")
+  referred          Referral?        @relation("ReferralReceiver")
+  auditLogs         AuditLog[]
+  mentorProfile     MentorProfile?
+  liveClassAttendances LiveClassAttendance[]
+
+  @@map("users")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  token        String   @unique
+  ipAddress    String?
+  userAgent    String?
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model OAuthAccount {
+  id           String   @id @default(cuid())
+  userId       String
+  provider     String   // google, github
+  providerAccountId String
+  accessToken  String?
+  refreshToken String?
+  expiresAt    DateTime?
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("oauth_accounts")
+}
+
+model OtpCode {
+  id        String   @id @default(cuid())
+  userId    String
+  code      String
+  purpose   String   // email_verify, phone_verify, login, reset_password
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("otp_codes")
+}
+
+// ============================================================
+// MENTOR
+// ============================================================
+
+model MentorProfile {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  bio           String?
+  expertise     String[]
+  experience    Int      // years
+  company       String?
+  designation   String?
+  hourlyRate    Float?
+  rating        Float    @default(0)
+  totalReviews  Int      @default(0)
+  isVerified    Boolean  @default(false)
+  isAvailable   Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id])
+
+  @@map("mentor_profiles")
+}
+
+// ============================================================
+// COURSES & CONTENT
+// ============================================================
+
+model Course {
+  id            String       @id @default(cuid())
+  title         String
+  slug          String       @unique
+  description   String?
+  thumbnail     String?
+  category      SubjectCategory
+  tags          String[]
+  isPremium     Boolean      @default(false)
+  status        CourseStatus @default(DRAFT)
+  order         Int          @default(0)
+  totalDuration Int?         // minutes
+  totalChapters Int          @default(0)
+  enrolledCount Int          @default(0)
+  rating        Float        @default(0)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  chapters      Chapter[]
+  enrollments   CourseEnrollment[]
+
+  @@map("courses")
+}
+
+model Chapter {
+  id          String    @id @default(cuid())
+  courseId    String
+  title       String
+  slug        String
+  description String?
+  order       Int       @default(0)
+  isPremium   Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  topics      Topic[]
+
+  @@unique([courseId, slug])
+  @@map("chapters")
+}
+
+model Topic {
+  id              String   @id @default(cuid())
+  chapterId       String
+  title           String
+  slug            String
+  content         String?  // MDX content
+  formulaSheet    String?
+  tricks          String?
+  order           Int      @default(0)
+  estimatedTime   Int?     // minutes
+  difficulty      Difficulty @default(EASY)
+  isPremium       Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  chapter         Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  studyMaterials  StudyMaterial[]
+  questions       Question[]
+
+  @@unique([chapterId, slug])
+  @@map("topics")
+}
+
+model StudyMaterial {
+  id          String      @id @default(cuid())
+  topicId     String?
+  title       String
+  description String?
+  type        ContentType
+  fileUrl     String
+  fileSize    Int?        // bytes
+  isPremium   Boolean     @default(false)
+  downloadCount Int       @default(0)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  topic       Topic?      @relation(fields: [topicId], references: [id])
+  bookmarks   Bookmark[]
+
+  @@map("study_materials")
+}
+
+model CourseEnrollment {
+  id           String   @id @default(cuid())
+  userId       String
+  courseId     String
+  progress     Float    @default(0) // 0-100
+  completedAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user         User     @relation(fields: [userId], references: [id])
+  course       Course   @relation(fields: [courseId], references: [id])
+
+  @@unique([userId, courseId])
+  @@map("course_enrollments")
+}
+
+// ============================================================
+// QUESTIONS
+// ============================================================
+
+model Question {
+  id                String       @id @default(cuid())
+  topicId           String?
+  companyId         String?
+  title             String
+  description       String
+  type              QuestionType @default(MCQ)
+  category          SubjectCategory
+  difficulty        Difficulty   @default(MEDIUM)
+  options           Json?        // [{id, text, isCorrect}]
+  correctAnswer     String?      // for fill-in-blank / coding
+  explanation       String?
+  alternativeMethod String?
+  shortcutMethod    String?
+  estimatedTime     Int?         // seconds
+  tags              String[]
+  isPremium         Boolean      @default(false)
+  isActive          Boolean      @default(true)
+  totalAttempts     Int          @default(0)
+  correctAttempts   Int          @default(0)
+  // Coding specific
+  starterCode       Json?        // {c, cpp, java, python, js}
+  solutionCode      Json?
+  testCases         Json?        // [{input, expectedOutput, isHidden}]
+  constraints       String?
+  examples          Json?
+
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  topic             Topic?       @relation(fields: [topicId], references: [id])
+  company           Company?     @relation(fields: [companyId], references: [id])
+  testQuestions     TestQuestion[]
+  progress          QuestionProgress[]
+  bookmarks         Bookmark[]
+
+  @@map("questions")
+}
+
+model QuestionProgress {
+  id           String   @id @default(cuid())
+  userId       String
+  questionId   String
+  isCorrect    Boolean?
+  timeTaken    Int?     // seconds
+  attempts     Int      @default(0)
+  lastAttemptAt DateTime?
+  createdAt    DateTime @default(now())
+
+  user         User     @relation(fields: [userId], references: [id])
+  question     Question @relation(fields: [questionId], references: [id])
+
+  @@unique([userId, questionId])
+  @@map("question_progress")
+}
+
+// ============================================================
+// TESTS
+// ============================================================
+
+model Test {
+  id              String     @id @default(cuid())
+  title           String
+  description     String?
+  category        SubjectCategory
+  companyId       String?
+  difficulty      Difficulty @default(MEDIUM)
+  duration        Int        // minutes
+  totalMarks      Int
+  passingMarks    Int?
+  negativeMarking Float      @default(0) // per wrong answer
+  shuffleQuestions Boolean   @default(true)
+  shuffleOptions  Boolean    @default(true)
+  isFullLength    Boolean    @default(false)
+  isPremium       Boolean    @default(false)
+  status          TestStatus @default(DRAFT)
+  startTime       DateTime?
+  endTime         DateTime?
+  totalAttempts   Int        @default(0)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  company         Company?   @relation(fields: [companyId], references: [id])
+  testQuestions   TestQuestion[]
+  attempts        TestAttempt[]
+
+  @@map("tests")
+}
+
+model TestQuestion {
+  id         String   @id @default(cuid())
+  testId     String
+  questionId String
+  marks      Int      @default(1)
+  order      Int      @default(0)
+  section    String?
+
+  test       Test     @relation(fields: [testId], references: [id], onDelete: Cascade)
+  question   Question @relation(fields: [questionId], references: [id])
+
+  @@unique([testId, questionId])
+  @@map("test_questions")
+}
+
+model TestAttempt {
+  id              String            @id @default(cuid())
+  userId          String
+  testId          String
+  status          TestAttemptStatus @default(IN_PROGRESS)
+  startedAt       DateTime          @default(now())
+  submittedAt     DateTime?
+  timeSpent       Int?              // seconds
+  score           Float?
+  totalMarks      Int?
+  percentage      Float?
+  rank            Int?
+  percentile      Float?
+  accuracy        Float?
+  answers         Json?             // {questionId: {selectedOption, timeTaken}}
+  sectionScores   Json?
+  tabSwitches     Int               @default(0)
+  browserWarnings Int               @default(0)
+  ipAddress       String?
+
+  user            User              @relation(fields: [userId], references: [id])
+  test            Test              @relation(fields: [testId], references: [id])
+  analysis        TestAnalysis?
+
+  @@map("test_attempts")
+}
+
+model TestAnalysis {
+  id              String      @id @default(cuid())
+  attemptId       String      @unique
+  weakAreas       String[]
+  strongAreas     String[]
+  suggestions     String[]
+  timeAnalysis    Json?
+  topicBreakdown  Json?
+  aiInsights      String?
+  createdAt       DateTime    @default(now())
+
+  attempt         TestAttempt @relation(fields: [attemptId], references: [id])
+
+  @@map("test_analyses")
+}
+
+// ============================================================
+// COMPANIES
+// ============================================================
+
+model Company {
+  id              String   @id @default(cuid())
+  name            String   @unique
+  slug            String   @unique
+  logo            String?
+  description     String?
+  website         String?
+  hiringProcess   String?
+  examPattern     Json?
+  packages        Json?    // {min, max, currency}
+  locations       String[]
+  hrQuestions     String[]
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  questions       Question[]
+  tests           Test[]
+  interviewExperiences InterviewExperience[]
+
+  @@map("companies")
+}
+
+model InterviewExperience {
+  id          String   @id @default(cuid())
+  companyId   String
+  userId      String
+  title       String
+  role        String
+  experience  String   // content
+  result      String?  // selected, rejected, on-hold
+  year        Int
+  rounds      Json?
+  difficulty  Difficulty @default(MEDIUM)
+  isVerified  Boolean  @default(false)
+  likes       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id])
+
+  @@map("interview_experiences")
+}
+
+// ============================================================
+// CERTIFICATES
+// ============================================================
+
+model Certificate {
+  id            String   @id @default(cuid())
+  userId        String
+  title         String
+  description   String?
+  certificateId String   @unique @default(cuid())
+  qrCode        String?
+  pdfUrl        String?
+  issuedAt      DateTime @default(now())
+  expiresAt     DateTime?
+  metadata      Json?
+
+  user          User     @relation(fields: [userId], references: [id])
+
+  @@map("certificates")
+}
+
+// ============================================================
+// PAYMENTS & SUBSCRIPTIONS
+// ============================================================
+
+model Subscription {
+  id              String           @id @default(cuid())
+  userId          String           @unique
+  plan            SubscriptionPlan
+  status          String           @default("active")
+  startDate       DateTime         @default(now())
+  endDate         DateTime?
+  autoRenew       Boolean          @default(true)
+  gateway         PaymentGateway?
+  gatewaySubId    String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  user            User             @relation(fields: [userId], references: [id])
+
+  @@map("subscriptions")
+}
+
+model Payment {
+  id              String         @id @default(cuid())
+  userId          String
+  amount          Float
+  currency        String         @default("INR")
+  status          PaymentStatus  @default(PENDING)
+  gateway         PaymentGateway
+  gatewayOrderId  String?
+  gatewayPaymentId String?
+  gatewaySignature String?
+  plan            SubscriptionPlan?
+  couponCode      String?
+  discount        Float          @default(0)
+  invoiceUrl      String?
+  metadata        Json?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  user            User           @relation(fields: [userId], references: [id])
+
+  @@map("payments")
+}
+
+model Coupon {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  discountType  String   // percentage, flat
+  discountValue Float
+  maxUses       Int?
+  usedCount     Int      @default(0)
+  minAmount     Float?
+  validFrom     DateTime @default(now())
+  validUntil    DateTime?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  @@map("coupons")
+}
+
+model Referral {
+  id          String   @id @default(cuid())
+  senderId    String
+  receiverId  String   @unique
+  code        String   @unique
+  reward      Float    @default(0)
+  isRedeemed  Boolean  @default(false)
+  redeemedAt  DateTime?
+  createdAt   DateTime @default(now())
+
+  sender      User     @relation("ReferralSender", fields: [senderId], references: [id])
+  receiver    User     @relation("ReferralReceiver", fields: [receiverId], references: [id])
+
+  @@map("referrals")
+}
+
+// ============================================================
+// GAMIFICATION
+// ============================================================
+
+model Badge {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String
+  icon        String
+  color       String?
+  xpReward    Int      @default(0)
+  condition   Json     // {type, threshold}
+  createdAt   DateTime @default(now())
+
+  userBadges  UserBadge[]
+
+  @@map("badges")
+}
+
+model UserBadge {
+  id        String   @id @default(cuid())
+  userId    String
+  badgeId   String
+  earnedAt  DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
+  badge     Badge    @relation(fields: [badgeId], references: [id])
+
+  @@unique([userId, badgeId])
+  @@map("user_badges")
+}
+
+model Achievement {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String
+  icon        String
+  xpReward    Int      @default(0)
+  category    String
+  condition   Json
+  createdAt   DateTime @default(now())
+
+  userAchievements UserAchievement[]
+
+  @@map("achievements")
+}
+
+model UserAchievement {
+  id            String      @id @default(cuid())
+  userId        String
+  achievementId String
+  progress      Float       @default(0) // 0-100
+  completedAt   DateTime?
+  createdAt     DateTime    @default(now())
+
+  user          User        @relation(fields: [userId], references: [id])
+  achievement   Achievement @relation(fields: [achievementId], references: [id])
+
+  @@unique([userId, achievementId])
+  @@map("user_achievements")
+}
+
+model DailyChallenge {
+  id          String   @id @default(cuid())
+  date        DateTime @unique
+  questionId  String?
+  xpReward    Int      @default(50)
+  totalSolved Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  attempts    DailyChallengeAttempt[]
+
+  @@map("daily_challenges")
+}
+
+model DailyChallengeAttempt {
+  id          String         @id @default(cuid())
+  userId      String
+  challengeId String
+  isCorrect   Boolean?
+  completedAt DateTime?
+  createdAt   DateTime       @default(now())
+
+  user        User           @relation(fields: [userId], references: [id])
+  challenge   DailyChallenge @relation(fields: [challengeId], references: [id])
+
+  @@unique([userId, challengeId])
+  @@map("daily_challenge_attempts")
+}
+
+// ============================================================
+// LEADERBOARD
+// ============================================================
+
+model Leaderboard {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  type      String   // global, weekly, monthly, company
+  period    String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  entries   LeaderboardEntry[]
+
+  @@map("leaderboards")
+}
+
+model LeaderboardEntry {
+  id            String      @id @default(cuid())
+  leaderboardId String
+  userId        String
+  score         Float       @default(0)
+  rank          Int?
+  xpPoints      Int         @default(0)
+  testsTaken    Int         @default(0)
+  accuracy      Float       @default(0)
+  updatedAt     DateTime    @updatedAt
+
+  leaderboard   Leaderboard @relation(fields: [leaderboardId], references: [id])
+  user          User        @relation(fields: [userId], references: [id])
+
+  @@unique([leaderboardId, userId])
+  @@map("leaderboard_entries")
+}
+
+// ============================================================
+// BOOKMARKS & NOTES
+// ============================================================
+
+model Bookmark {
+  id              String    @id @default(cuid())
+  userId          String
+  questionId      String?
+  studyMaterialId String?
+  topicId         String?
+  createdAt       DateTime  @default(now())
+
+  user            User      @relation(fields: [userId], references: [id])
+  question        Question? @relation(fields: [questionId], references: [id])
+  studyMaterial   StudyMaterial? @relation(fields: [studyMaterialId], references: [id])
+
+  @@map("bookmarks")
+}
+
+model UserNote {
+  id         String   @id @default(cuid())
+  userId     String
+  topicId    String?
+  questionId String?
+  content    String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@map("user_notes")
+}
+
+// ============================================================
+// AI FEATURES
+// ============================================================
+
+model AiChatHistory {
+  id        String   @id @default(cuid())
+  userId    String
+  sessionId String
+  role      String   // user, assistant
+  content   String
+  feature   String   // tutor, doubt_solver, career, interview, coding
+  tokens    Int?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@map("ai_chat_history")
+}
+
+model ResumeAnalysis {
+  id          String   @id @default(cuid())
+  userId      String
+  resumeUrl   String
+  score       Float?
+  feedback    Json?
+  suggestions String[]
+  atsScore    Float?
+  keywords    String[]
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id])
+
+  @@map("resume_analyses")
+}
+
+model StudyPlan {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  targetDate  DateTime?
+  companies   String[]
+  plan        Json     // AI generated plan
+  progress    Float    @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User     @relation(fields: [userId], references: [id])
+
+  @@map("study_plans")
+}
+
+// ============================================================
+// LIVE CLASSES
+// ============================================================
+
+model LiveClass {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  meetingUrl  String?
+  platform    String   // zoom, google_meet
+  scheduledAt DateTime
+  duration    Int      // minutes
+  hostId      String
+  isPremium   Boolean  @default(false)
+  recordingUrl String?
+  totalAttendees Int   @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  attendances LiveClassAttendance[]
+
+  @@map("live_classes")
+}
+
+model LiveClassAttendance {
+  id         String    @id @default(cuid())
+  userId     String
+  classId    String
+  joinedAt   DateTime  @default(now())
+  leftAt     DateTime?
+  duration   Int?      // minutes attended
+
+  user       User      @relation(fields: [userId], references: [id])
+  class      LiveClass @relation(fields: [classId], references: [id])
+
+  @@unique([userId, classId])
+  @@map("live_class_attendances")
+}
+
+// ============================================================
+// NOTIFICATIONS
+// ============================================================
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  message   String
+  data      Json?
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+// ============================================================
+// ANALYTICS & AUDIT
+// ============================================================
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  resource  String
+  resourceId String?
+  ipAddress String?
+  userAgent String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  user      User?    @relation(fields: [userId], references: [id])
+
+  @@map("audit_logs")
+}
+
+model SiteStats {
+  id            String   @id @default(cuid())
+  date          DateTime @unique
+  totalUsers    Int      @default(0)
+  activeUsers   Int      @default(0)
+  testsTaken    Int      @default(0)
+  questionsAttempted Int @default(0)
+  revenue       Float    @default(0)
+  newSignups    Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  @@map("site_stats")
+}
